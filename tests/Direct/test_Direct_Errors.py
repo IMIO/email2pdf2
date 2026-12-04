@@ -1,4 +1,5 @@
 from email.mime.multipart import MIMEMultipart
+from http.client import RemoteDisconnected
 
 import os
 import tempfile
@@ -168,3 +169,22 @@ class Direct_Errors(BaseTestClasses.Email2PDFTestCase):
             self.assertFalse(self.existsByTime())
             self.assertFalse(self.existsByTimeWarning())
             self.assertFalse(self.existsByTimeOriginal())
+
+    def test_image_remote_disconnected(self):
+        self.addHeaders()
+        self.attachHTML('<img src="https://finances.belgium.be/sites/all/themes/custom/finance/logo_fr.png">')
+        with unittest.mock.patch("urllib.request.urlopen", side_effect=RemoteDisconnected("Remote end closed connection")):
+            error = self.invokeDirectly()
+        self.assertRegex(error, "(?i)could not retrieve")
+        self.assertTrue(self.existsByTime())
+
+    def test_wkhtmltopdf_harmless_errors(self):
+        email2pdf = self._get_email2pdf_object(self._get_original_script_path())
+        email2pdf.add_update_pdf_metadata = unittest.mock.Mock()
+        for returncode, error in ((0, b"libpng warning: bKGD: invalid\n"),
+                                  (1, b"Exit with code 1 due to network error: HostNotFoundError\n")):
+            with self.subTest(error=error):
+                process = unittest.mock.Mock(returncode=returncode)
+                process.communicate.return_value = (b"", error)
+                with unittest.mock.patch.object(email2pdf, "Popen", return_value=process):
+                    email2pdf.output_body_pdf(self.msg, b"<html></html>", "unused.pdf")  # no FatalException

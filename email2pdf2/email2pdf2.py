@@ -4,10 +4,10 @@ from datetime import datetime
 from email import generator
 from email.header import decode_header
 from email.policy import default
+from http.client import HTTPException
 from itertools import chain
 from subprocess import Popen, PIPE
 from sys import platform as _platform
-from urllib.error import URLError, HTTPError
 from urllib.request import Request, urlopen
 import argparse
 import chardet
@@ -56,11 +56,8 @@ WKHTMLTOPDF_ERRORS_IGNORE = frozenset(
     [
         r"QFont::setPixelSize: Pixel size <= 0 \(0\)",
         r"Invalid SOS parameters for sequential JPEG",
-        r"libpng warning: Out of place sRGB chunk",
-        r"Exit with code 1 due to network error: ContentNotFoundError",
-        r"Exit with code 1 due to network error: ProtocolUnknownError",
-        r"Exit with code 1 due to network error: UnknownContentError",
-        r"libpng warning: iCCP:.*",
+        r"libpng warning: .*",
+        r"Exit with code 1 due to network error: \w+",
     ]
 )
 
@@ -505,13 +502,7 @@ def can_url_fetch(src):
         encoded_src = src.replace(" ", "%20")
         req = Request(encoded_src)
         urlopen(req, timeout=15)  # Reduced timeout to avoid long try on broken external link
-    except HTTPError:
-        return False
-    except URLError:
-        return False
-    except ValueError:
-        return False
-    except TimeoutError:
+    except (OSError, ValueError, HTTPException):  # OSError covers URLError, timeouts and dropped connections
         return False
     else:
         return True
