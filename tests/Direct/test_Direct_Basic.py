@@ -3,6 +3,7 @@ from email.mime.multipart import MIMEMultipart
 
 import os
 
+from email2pdf2 import get_formatted_header_info
 from tests import BaseTestClasses
 
 
@@ -77,3 +78,18 @@ class Direct_Basic(BaseTestClasses.Email2PDFTestCase):
         self.assertRegex(self.getPDFText(path), "<angle bracket test>")
         self.assertFalse(self.existsByTimeWarning())
         self.assertFalse(self.existsByTimeOriginal())
+
+    def test_formatted_header_info_includes_cc(self):
+        self.msg['Subject'] = 'Hello!'
+        self.msg['From'] = 'from@example.org'
+        self.msg['To'] = 'to@example.org'
+        self.msg['Cc'] = 'Jane <cc1@example.org>, cc2@example.org'
+        self.msg['Date'] = 'Thu, 17 Dec 2026 18:26:44 +0100'
+        self.assertEqual(
+            get_formatted_header_info(self.msg),
+            '<b>Subject</b>: Hello!<br/>'
+            '<b>From</b>: from@example.org<br/>'
+            '<b>To</b>: to@example.org<br/>'
+            '<b>Cc</b>: Jane &lt;cc1@example.org&gt;, cc2@example.org<br/>'
+            '<b>Date</b>: Thu, 17 Dec 2026 18:26:44 +0100<br/><br/>',
+        )
